@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Programa de Mantenimiento - EMAPA</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- ==================== LOGIN ==================== -->
+  <div id="loginPage" class="login-page">
+    <div class="login-card">
+      <div class="login-logo">
+        <h1>EMAPA</h1>
+        <p>Programa de Mantenimiento, Calibración<br>y Verificación de Equipos</p>
+        <p style="margin-top:0.5rem;font-size:0.8rem;color:#6b7280;">Año 2025-2026</p>
+      </div>
+      <div id="loginError" class="error-msg"></div>
+      <div class="form-group">
+        <label>Usuario</label>
+        <input type="text" id="username" placeholder="Usuario" autocomplete="username" />
+      </div>
+      <div class="form-group">
+        <label>Contraseña</label>
+        <input type="password" id="password" placeholder="Contraseña" autocomplete="current-password" />
+      </div>
+      <button class="btn btn-primary" onclick="doLogin()">Ingresar</button>
+      <p style="text-align:center;margin-top:1.25rem;font-size:0.8rem;color:#6b7280;">
+        Admin: RCAMPANA / BATTOUCH<br>
+        Invitado: INVITADO / INVITADO
+      </p>
+    </div>
+  </div>
+
+  <!-- ==================== APP ==================== -->
+  <div id="appPage" style="display:none;">
+    <header class="app-header">
+      <h1>Programa de Mantenimiento y Calibración de Equipos</h1>
+      <div class="user-info">
+        <span id="userDisplay"></span>
+        <button class="btn btn-sm btn-outline" style="color:white;border-color:rgba(255,255,255,0.4);" onclick="doLogout()">Salir</button>
+      </div>
+    </header>
+
+    <div class="main-content">
+      <!-- Dashboard resumen -->
+      <div class="dashboard-cards" id="dashboardCards"></div>
+
+      <!-- Controles -->
+      <div class="controls-bar">
+        <div>
+          <label style="font-size:0.8rem;font-weight:600;margin-right:0.4rem;">Año:</label>
+          <select id="filterYear" onchange="renderMatrix()">
+            <option value="2025">2025</option>
+            <option value="2026">2026</option>
+            <option value="all">2025-2026</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size:0.8rem;font-weight:600;margin-right:0.4rem;">Mes:</label>
+          <select id="filterMonth" onchange="renderMatrix()">
+            <option value="all">Todos</option>
+            <option value="1">Enero</option>
+            <option value="2">Febrero</option>
+            <option value="3">Marzo</option>
+            <option value="4">Abril</option>
+            <option value="5">Mayo</option>
+            <option value="6">Junio</option>
+            <option value="7">Julio</option>
+            <option value="8">Agosto</option>
+            <option value="9">Septiembre</option>
+            <option value="10">Octubre</option>
+            <option value="11">Noviembre</option>
+            <option value="12">Diciembre</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size:0.8rem;font-weight:600;margin-right:0.4rem;">Categoría:</label>
+          <select id="filterCat" onchange="renderMatrix()">
+            <option value="all">Todas</option>
+            <option value="LABORATORIO DE MEDIDORES">Lab. Medidores</option>
+            <option value="PATRONES DE REFERENCIA">Patrones Referencia</option>
+            <option value="OTRO EQUIPO LABORATORIO">Otro Equipo</option>
+            <option value="EQUIPOS DE MEDICIÓN DE CAMPO">Medición Campo</option>
+            <option value="EQUIPOS PATRÓN DE CAMPO">Patrón Campo</option>
+          </select>
+        </div>
+        <button class="btn btn-sm btn-outline" onclick="mostrarPlanificacion()" id="btnPlanificar">Planificar siguiente bienio</button>
+        <div class="legend">
+          <div class="legend-item"><span class="dot dot-pending"></span> Pendiente</div>
+          <div class="legend-item"><span class="dot dot-done"></span> Ejecutado</div>
+        </div>
+      </div>
+
+      <!-- Matriz -->
+      <div class="matrix-wrapper">
+        <table class="matrix" id="matrixTable">
+          <thead id="matrixHead"></thead>
+          <tbody id="matrixBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL REGISTRO ACTIVIDAD ==================== -->
+  <div class="modal-overlay" id="modalActividad">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modalTitle">Registrar Actividad</h2>
+        <button class="modal-close" onclick="cerrarModal('modalActividad')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="modalInfo" style="margin-bottom:1rem;font-size:0.9rem;color:#4b5563;"></div>
+        
+        <div class="tabs" id="activityTabs">
+          <div class="tab active" data-tab="mant" onclick="switchTab(this,'mant')">Mantenimiento</div>
+          <div class="tab" data-tab="verif" onclick="switchTab(this,'verif')" style="display:none;">Verificación</div>
+          <div class="tab" data-tab="calib" onclick="switchTab(this,'calib')" style="display:none;">Calibración</div>
+          <div class="tab" data-tab="hist" onclick="switchTab(this,'hist')">Historial</div>
+        </div>
+
+        <!-- Tab Mantenimiento -->
+        <div class="tab-content active" id="tab-mant">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Fecha de realización</label>
+              <input type="date" id="regFecha" />
+            </div>
+            <div class="form-group">
+              <label>Responsable</label>
+              <input type="text" id="regResponsable" />
+            </div>
+          </div>
+          <div class="form-row full">
+            <div class="form-group">
+              <label>Descripción</label>
+              <textarea id="regDescripcion" placeholder="Ej: Mantenimiento y limpieza con franela"></textarea>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Materiales</label>
+              <input type="text" id="regMateriales" placeholder="Ej: Materiales de limpieza" />
+            </div>
+            <div class="form-group">
+              <label>Observaciones</label>
+              <input type="text" id="regObservaciones" placeholder="Ej: Limpieza y revisión de conectores" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Fotografías del mantenimiento</label>
+            <div class="file-upload" onclick="document.getElementById('regFotos').click()">
+              <p>📷 Clic para subir fotografías</p>
+              <input type="file" id="regFotos" accept="image/*" multiple onchange="previewFotos(this)" />
+              <div id="previewContainer"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab Verificación -->
+        <div class="tab-content" id="tab-verif">
+          <p style="margin-bottom:1rem;color:#4b5563;font-size:0.9rem;">
+            Complete los datos de verificación. Los campos de identificación se cargan automáticamente.
+          </p>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Fecha de verificación</label>
+              <input type="date" id="verifFecha" />
+            </div>
+            <div class="form-group">
+              <label>Realizado por</label>
+              <input type="text" id="verifRealizado" readonly />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Revisado por</label>
+              <input type="text" id="verifRevisado" placeholder="Nombre de quien revisa" list="listaRevisores" />
+              <datalist id="listaRevisores">
+                <option value="Ing. Roberth Campaña">
+                <option value="Ing. Eduardo Gordillo">
+                <option value="Mgtr. Christian Freire">
+                <option value="Ing. Carlos Carrillo">
+                <option value="Ing. Alba Chizaisa">
+              </datalist>
+            </div>
+            <div class="form-group">
+              <label>Estado de verificación</label>
+              <select id="verifEstado">
+                <option value="ACEPTABLE">ACEPTABLE</option>
+                <option value="NO ACEPTABLE">NO ACEPTABLE</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row full">
+            <div class="form-group">
+              <label>Observaciones de la verificación</label>
+              <textarea id="verifObs" placeholder="EL EQUIPO ESTA DENTRO DE LOS PARAMETROS ACEPTABLES"></textarea>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Resultados / Datos de medición (opcional)</label>
+            <textarea id="verifResultados" placeholder="Ingrese valores del patrón, lecturas del equipo, errores, etc."></textarea>
+          </div>
+        </div>
+
+        <!-- Tab Calibración -->
+        <div class="tab-content" id="tab-calib">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Fecha de calibración</label>
+              <input type="date" id="calibFecha" />
+            </div>
+            <div class="form-group">
+              <label>Responsable</label>
+              <input type="text" id="calibResponsable" />
+            </div>
+          </div>
+          <div class="form-row full">
+            <div class="form-group">
+              <label>Descripción / Observaciones</label>
+              <textarea id="calibDescripcion" placeholder="Calibración realizada según procedimiento..."></textarea>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Certificado de Calibración (PDF o imagen)</label>
+            <div class="file-upload" onclick="document.getElementById('calibCert').click()">
+              <p>📄 Clic para subir el certificado de calibración</p>
+              <input type="file" id="calibCert" accept=".pdf,image/*" onchange="previewCert(this)" />
+              <div id="certPreview"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab Historial -->
+        <div class="tab-content" id="tab-hist">
+          <div id="historialLista"></div>
+        </div>
+      </div>
+      <div class="modal-footer" id="modalFooter">
+        <button class="btn btn-outline" onclick="cerrarModal('modalActividad')">Cancelar</button>
+        <button class="btn btn-success" id="btnGuardar" onclick="guardarActividad()">Guardar y marcar como ejecutado</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL HOJA DE VIDA ==================== -->
+  <div class="modal-overlay" id="modalHojaVida">
+    <div class="modal" style="max-width:800px;">
+      <div class="modal-header">
+        <h2>Hoja de Vida del Equipo</h2>
+        <button class="modal-close" onclick="cerrarModal('modalHojaVida')">&times;</button>
+      </div>
+      <div class="modal-body" id="hojaVidaContent"></div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="cerrarModal('modalHojaVida')">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL PLANIFICACIÓN ==================== -->
+  <div class="modal-overlay" id="modalPlan">
+    <div class="modal" style="max-width:600px;">
+      <div class="modal-header">
+        <h2>Planificar siguiente bienio</h2>
+        <button class="modal-close" onclick="cerrarModal('modalPlan')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin-bottom:1rem;">Se generará el programa para <strong>2027-2028</strong> duplicando las actividades actuales. Luego podrá modificarlas.</p>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Elaborado por</label>
+            <input type="text" id="planElaborado" value="Ing. Roberth Campaña" />
+          </div>
+          <div class="form-group">
+            <label>Revisado por</label>
+            <input type="text" id="planRevisado" value="Ing. Eduardo Gordillo" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Aprobado por</label>
+          <input type="text" id="planAprobado" value="Mgtr. Christian Freire" />
+        </div>
+        <p style="font-size:0.85rem;color:#6b7280;margin-top:1rem;">
+          Al generar se descargará un PDF listo para imprimir y legalizar.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="cerrarModal('modalPlan')">Cancelar</button>
+        <button class="btn btn-primary" onclick="generarPDFPlan()">Generar PDF del Programa 2027-2028</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
