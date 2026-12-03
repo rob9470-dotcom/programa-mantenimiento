@@ -450,12 +450,10 @@ const MESES = [
   { num: 12, nombre: "DIC", completo: "Diciembre" }
 ];
 
-// Inicializar estado de actividades (simulado: cumplido hasta noviembre 2025)
+// Inicializar estado de actividades
+// Todo cumplido hasta OCTUBRE 2026. Pendientes desde NOVIEMBRE 2026.
 function inicializarEstado() {
   const estado = {};
-  const hoy = new Date();
-  const anioActual = 2025; // Según el programa
-  const mesActual = 12;    // Diciembre es el pendiente
 
   EQUIPOS.forEach(eq => {
     estado[eq.id] = {};
@@ -464,8 +462,8 @@ function inicializarEstado() {
       for (let mes = 1; mes <= 12; mes++) {
         const tipo = eq.programacion[anio]?.[mes];
         if (tipo) {
-          // Hasta noviembre 2025 se considera cumplido
-          const cumplido = (anio < 2025) || (anio === 2025 && mes < 12);
+          // Cumplido hasta octubre 2026 inclusive
+          const cumplido = (anio < 2026) || (anio === 2026 && mes <= 10);
           estado[eq.id][anio][mes] = {
             tipo: tipo,
             estado: cumplido ? "completado" : "pendiente",
@@ -476,8 +474,8 @@ function inicializarEstado() {
               observaciones: "Cumplido según programa anterior",
               responsable: "Ing. Roberth Campaña",
               fotos: [],
-              certificado: null,
-              verificacion: null
+              archivo: null,          // PDF de verificación o certificado
+              tipo_archivo: null      // "verificacion" | "certificado" | null
             }] : []
           };
         }

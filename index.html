@@ -112,15 +112,8 @@
       <div class="modal-body">
         <div id="modalInfo" style="margin-bottom:1rem;font-size:0.9rem;color:#4b5563;"></div>
         
-        <div class="tabs" id="activityTabs">
-          <div class="tab active" data-tab="mant" onclick="switchTab(this,'mant')">Mantenimiento</div>
-          <div class="tab" data-tab="verif" onclick="switchTab(this,'verif')" style="display:none;">Verificación</div>
-          <div class="tab" data-tab="calib" onclick="switchTab(this,'calib')" style="display:none;">Calibración</div>
-          <div class="tab" data-tab="hist" onclick="switchTab(this,'hist')">Historial</div>
-        </div>
-
-        <!-- Tab Mantenimiento -->
-        <div class="tab-content active" id="tab-mant">
+        <!-- Formulario unificado para M, V y C -->
+        <div id="formActividad">
           <div class="form-row">
             <div class="form-group">
               <label>Fecha de realización</label>
@@ -134,7 +127,7 @@
           <div class="form-row full">
             <div class="form-group">
               <label>Descripción</label>
-              <textarea id="regDescripcion" placeholder="Ej: Mantenimiento y limpieza con franela"></textarea>
+              <textarea id="regDescripcion" placeholder="Ej: Mantenimiento y limpieza con franela / Verificación según procedimiento / Calibración realizada..."></textarea>
             </div>
           </div>
           <div class="form-row">
@@ -147,95 +140,21 @@
               <input type="text" id="regObservaciones" placeholder="Ej: Limpieza y revisión de conectores" />
             </div>
           </div>
-          <div class="form-group">
-            <label>Fotografías del mantenimiento</label>
-            <div class="file-upload" onclick="document.getElementById('regFotos').click()">
-              <p>📷 Clic para subir fotografías</p>
-              <input type="file" id="regFotos" accept="image/*" multiple onchange="previewFotos(this)" />
+
+          <!-- Zona de archivos (cambia según el tipo) -->
+          <div class="form-group" id="zonaArchivos">
+            <label id="labelArchivo">Archivos / Evidencia</label>
+            <div class="file-upload" onclick="document.getElementById('regArchivo').click()">
+              <p id="textoArchivo">📷 Clic para subir evidencias</p>
+              <input type="file" id="regArchivo" accept="image/*,.pdf" multiple onchange="previewArchivo(this)" />
               <div id="previewContainer"></div>
             </div>
           </div>
         </div>
 
-        <!-- Tab Verificación -->
-        <div class="tab-content" id="tab-verif">
-          <p style="margin-bottom:1rem;color:#4b5563;font-size:0.9rem;">
-            Complete los datos de verificación. Los campos de identificación se cargan automáticamente.
-          </p>
-          <div class="form-row">
-            <div class="form-group">
-              <label>Fecha de verificación</label>
-              <input type="date" id="verifFecha" />
-            </div>
-            <div class="form-group">
-              <label>Realizado por</label>
-              <input type="text" id="verifRealizado" readonly />
-            </div>
-          </div>
-          <div class="form-row">
-            <div class="form-group">
-              <label>Revisado por</label>
-              <input type="text" id="verifRevisado" placeholder="Nombre de quien revisa" list="listaRevisores" />
-              <datalist id="listaRevisores">
-                <option value="Ing. Roberth Campaña">
-                <option value="Ing. Eduardo Gordillo">
-                <option value="Mgtr. Christian Freire">
-                <option value="Ing. Carlos Carrillo">
-                <option value="Ing. Alba Chizaisa">
-              </datalist>
-            </div>
-            <div class="form-group">
-              <label>Estado de verificación</label>
-              <select id="verifEstado">
-                <option value="ACEPTABLE">ACEPTABLE</option>
-                <option value="NO ACEPTABLE">NO ACEPTABLE</option>
-              </select>
-            </div>
-          </div>
-          <div class="form-row full">
-            <div class="form-group">
-              <label>Observaciones de la verificación</label>
-              <textarea id="verifObs" placeholder="EL EQUIPO ESTA DENTRO DE LOS PARAMETROS ACEPTABLES"></textarea>
-            </div>
-          </div>
-          <div class="form-group">
-            <label>Resultados / Datos de medición (opcional)</label>
-            <textarea id="verifResultados" placeholder="Ingrese valores del patrón, lecturas del equipo, errores, etc."></textarea>
-          </div>
-        </div>
-
-        <!-- Tab Calibración -->
-        <div class="tab-content" id="tab-calib">
-          <div class="form-row">
-            <div class="form-group">
-              <label>Fecha de calibración</label>
-              <input type="date" id="calibFecha" />
-            </div>
-            <div class="form-group">
-              <label>Responsable</label>
-              <input type="text" id="calibResponsable" />
-            </div>
-          </div>
-          <div class="form-row full">
-            <div class="form-group">
-              <label>Descripción / Observaciones</label>
-              <textarea id="calibDescripcion" placeholder="Calibración realizada según procedimiento..."></textarea>
-            </div>
-          </div>
-          <div class="form-group">
-            <label>Certificado de Calibración (PDF o imagen)</label>
-            <div class="file-upload" onclick="document.getElementById('calibCert').click()">
-              <p>📄 Clic para subir el certificado de calibración</p>
-              <input type="file" id="calibCert" accept=".pdf,image/*" onchange="previewCert(this)" />
-              <div id="certPreview"></div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Tab Historial -->
-        <div class="tab-content" id="tab-hist">
-          <div id="historialLista"></div>
-        </div>
+        <hr style="margin:1.5rem 0;border:none;border-top:1px solid #e5e7eb;">
+        <h4 style="margin-bottom:0.75rem;color:#0f4c81;">Historial de este periodo</h4>
+        <div id="historialLista"></div>
       </div>
       <div class="modal-footer" id="modalFooter">
         <button class="btn btn-outline" onclick="cerrarModal('modalActividad')">Cancelar</button>
@@ -246,7 +165,7 @@
 
   <!-- ==================== MODAL HOJA DE VIDA ==================== -->
   <div class="modal-overlay" id="modalHojaVida">
-    <div class="modal" style="max-width:800px;">
+    <div class="modal" style="max-width:860px;">
       <div class="modal-header">
         <h2>Hoja de Vida del Equipo</h2>
         <button class="modal-close" onclick="cerrarModal('modalHojaVida')">&times;</button>
@@ -254,6 +173,7 @@
       <div class="modal-body" id="hojaVidaContent"></div>
       <div class="modal-footer">
         <button class="btn btn-outline" onclick="cerrarModal('modalHojaVida')">Cerrar</button>
+        <button class="btn btn-primary" onclick="imprimirHojaVida()">🖨️ Imprimir / Guardar PDF</button>
       </div>
     </div>
   </div>

@@ -5,27 +5,19 @@
 let currentUser = null;
 let estadoActividades = null;
 let currentActividad = null; // { equipoId, anio, mes, tipo }
-let fotosTemp = [];
-let certTemp = null;
+let archivosTemp = [];       // base64 de fotos o PDFs
 
 // ---------- INICIALIZACIÓN ----------
 document.addEventListener('DOMContentLoaded', () => {
-  // Cargar estado desde localStorage o inicializar
-  const saved = localStorage.getItem('emapa_estado');
-  if (saved) {
-    estadoActividades = JSON.parse(saved);
-  } else {
-    estadoActividades = inicializarEstado();
-    guardarEstado();
+  // Reiniciar estado con la regla correcta: cumplido hasta OCTUBRE 2026
+  estadoActividades = inicializarEstado();
+  guardarEstado();
+
+  const hoy = new Date().toISOString().split('T')[0];
+  if (document.getElementById('regFecha')) {
+    document.getElementById('regFecha').value = hoy;
   }
 
-  // Fecha por defecto = hoy
-  const hoy = new Date().toISOString().split('T')[0];
-  document.getElementById('regFecha').value = hoy;
-  document.getElementById('verifFecha').value = hoy;
-  document.getElementById('calibFecha').value = hoy;
-
-  // Enter para login
   document.getElementById('password').addEventListener('keypress', e => {
     if (e.key === 'Enter') doLogin();
   });
@@ -64,7 +56,6 @@ function doLogin() {
     : `<span class="badge badge-guest">Invitado (solo lectura)</span>`;
   document.getElementById('userDisplay').innerHTML = `${found.name} ${badge}`;
 
-  // Ocultar botones de edición si es invitado
   if (found.role === 'guest') {
     document.getElementById('btnPlanificar').style.display = 'none';
   }
@@ -198,121 +189,77 @@ function abrirActividad(equipoId, anio, mes, tipo) {
     <strong>Estado:</strong> <span style="color:${cell.estado==='completado'?'#16a34a':'#dc2626'}">${cell.estado.toUpperCase()}</span>
   `;
 
-  // Mostrar/ocultar tabs según tipo
-  const tabVerif = document.querySelector('[data-tab="verif"]');
-  const tabCalib = document.querySelector('[data-tab="calib"]');
-  const tabMant = document.querySelector('[data-tab="mant"]');
+  // Configurar zona de archivos según el tipo
+  const labelArchivo = document.getElementById('labelArchivo');
+  const textoArchivo = document.getElementById('textoArchivo');
+  const inputArchivo = document.getElementById('regArchivo');
 
-  tabVerif.style.display = tipo.includes('V') ? 'block' : 'none';
-  tabCalib.style.display = tipo.includes('C') ? 'block' : 'none';
-  tabMant.style.display = tipo.includes('M') || tipo === 'M/V' ? 'block' : 'none';
-
-  // Reset tabs
-  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-  
-  if (tipo.includes('M')) {
-    tabMant.classList.add('active');
-    document.getElementById('tab-mant').classList.add('active');
-  } else if (tipo.includes('V')) {
-    tabVerif.classList.add('active');
-    document.getElementById('tab-verif').classList.add('active');
+  if (tipo.includes('V')) {
+    labelArchivo.textContent = 'PDF de la Verificación';
+    textoArchivo.innerHTML = '📄 Clic para subir el PDF de la Verificación';
+    inputArchivo.accept = '.pdf,application/pdf';
+    inputArchivo.multiple = false;
   } else if (tipo.includes('C')) {
-    tabCalib.classList.add('active');
-    document.getElementById('tab-calib').classList.add('active');
+    labelArchivo.textContent = 'Certificado de Calibración (PDF)';
+    textoArchivo.innerHTML = '📄 Clic para subir el Certificado de Calibración';
+    inputArchivo.accept = '.pdf,application/pdf,image/*';
+    inputArchivo.multiple = false;
+  } else {
+    // Mantenimiento
+    labelArchivo.textContent = 'Fotografías del mantenimiento';
+    textoArchivo.innerHTML = '📷 Clic para subir fotografías';
+    inputArchivo.accept = 'image/*';
+    inputArchivo.multiple = true;
   }
 
-  // Prellenar
+  // Prellenar campos
   document.getElementById('regResponsable').value = currentUser.name;
-  document.getElementById('calibResponsable').value = currentUser.name;
-  document.getElementById('verifRealizado').value = currentUser.name;
   document.getElementById('regFecha').value = new Date().toISOString().split('T')[0];
-  document.getElementById('verifFecha').value = new Date().toISOString().split('T')[0];
-  document.getElementById('calibFecha').value = new Date().toISOString().split('T')[0];
   document.getElementById('regDescripcion').value = '';
   document.getElementById('regMateriales').value = '';
   document.getElementById('regObservaciones').value = '';
-  document.getElementById('verifObs').value = 'EL EQUIPO ESTA DENTRO DE LOS PARAMETROS ACEPTABLES';
-  document.getElementById('verifResultados').value = '';
-  document.getElementById('calibDescripcion').value = '';
   document.getElementById('previewContainer').innerHTML = '';
-  document.getElementById('certPreview').innerHTML = '';
-  fotosTemp = [];
-  certTemp = null;
+  archivosTemp = [];
 
-  // Historial
+  // Historial de este periodo
   renderHistorial(cell.registros || []);
 
-  // Si es invitado, deshabilitar guardado
+  // Botón guardar solo para admin
   const btnGuardar = document.getElementById('btnGuardar');
-  if (currentUser.role === 'guest') {
-    btnGuardar.style.display = 'none';
-  } else {
-    btnGuardar.style.display = 'inline-flex';
-  }
+  btnGuardar.style.display = currentUser.role === 'guest' ? 'none' : 'inline-flex';
 
   document.getElementById('modalActividad').classList.add('active');
 }
 
-function switchTab(el, tabId) {
-  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-  el.classList.add('active');
-  document.getElementById('tab-' + tabId).classList.add('active');
-}
-
-function renderHistorial(registros) {
-  const cont = document.getElementById('historialLista');
-  if (!registros || registros.length === 0) {
-    cont.innerHTML = '<p style="color:#6b7280;">Sin registros aún.</p>';
-    return;
-  }
-  cont.innerHTML = registros.map((r, i) => `
-    <div class="history-item">
-      <div class="meta"><strong>${r.fecha}</strong> — ${r.responsable || ''}</div>
-      <div><strong>Descripción:</strong> ${r.descripcion || '-'}</div>
-      ${r.materiales ? `<div><strong>Materiales:</strong> ${r.materiales}</div>` : ''}
-      ${r.observaciones ? `<div><strong>Observaciones:</strong> ${r.observaciones}</div>` : ''}
-      ${r.estado_verif ? `<div><strong>Estado verif:</strong> ${r.estado_verif}</div>` : ''}
-      ${r.fotos && r.fotos.length ? `<div style="margin-top:0.5rem;">${r.fotos.map(f => `<img src="${f}" class="preview-img" style="max-height:100px;margin-right:0.5rem;">`).join('')}</div>` : ''}
-      ${r.certificado ? `<div style="margin-top:0.5rem;"><a href="${r.certificado}" target="_blank">📄 Ver certificado</a></div>` : ''}
-    </div>
-  `).join('');
-}
-
-// ---------- PREVIEW FOTOS / CERT ----------
-function previewFotos(input) {
+// ---------- PREVIEW ARCHIVOS ----------
+function previewArchivo(input) {
   const cont = document.getElementById('previewContainer');
   cont.innerHTML = '';
-  fotosTemp = [];
+  archivosTemp = [];
+
   Array.from(input.files).forEach(file => {
     const reader = new FileReader();
     reader.onload = e => {
-      fotosTemp.push(e.target.result);
-      const img = document.createElement('img');
-      img.src = e.target.result;
-      img.className = 'preview-img';
-      cont.appendChild(img);
+      archivosTemp.push({
+        name: file.name,
+        type: file.type,
+        data: e.target.result
+      });
+
+      if (file.type.startsWith('image/')) {
+        const img = document.createElement('img');
+        img.src = e.target.result;
+        img.className = 'preview-img';
+        cont.appendChild(img);
+      } else {
+        const p = document.createElement('p');
+        p.innerHTML = `📄 <strong>${file.name}</strong> cargado correctamente`;
+        p.style.marginTop = '0.5rem';
+        cont.appendChild(p);
+      }
     };
     reader.readAsDataURL(file);
   });
-}
-
-function previewCert(input) {
-  const cont = document.getElementById('certPreview');
-  cont.innerHTML = '';
-  if (input.files[0]) {
-    const reader = new FileReader();
-    reader.onload = e => {
-      certTemp = e.target.result;
-      if (input.files[0].type.startsWith('image/')) {
-        cont.innerHTML = `<img src="${e.target.result}" class="preview-img">`;
-      } else {
-        cont.innerHTML = `<p>📄 ${input.files[0].name} cargado</p>`;
-      }
-    };
-    reader.readAsDataURL(input.files[0]);
-  }
 }
 
 // ---------- GUARDAR ACTIVIDAD ----------
@@ -325,65 +272,76 @@ function guardarActividad() {
 
   const registro = {
     fecha: document.getElementById('regFecha').value || new Date().toISOString().split('T')[0],
-    descripcion: document.getElementById('regDescripcion').value || (tipo.includes('C') ? document.getElementById('calibDescripcion').value : ''),
+    descripcion: document.getElementById('regDescripcion').value || `${tipo} realizado`,
     materiales: document.getElementById('regMateriales').value,
     observaciones: document.getElementById('regObservaciones').value,
     responsable: document.getElementById('regResponsable').value || currentUser.name,
-    fotos: [...fotosTemp],
-    certificado: certTemp,
-    tipo_actividad: tipo
+    tipo_actividad: tipo,
+    archivos: [...archivosTemp]
   };
-
-  // Datos de verificación si aplica
-  if (tipo.includes('V')) {
-    registro.fecha = document.getElementById('verifFecha').value || registro.fecha;
-    registro.responsable = document.getElementById('verifRealizado').value;
-    registro.revisado_por = document.getElementById('verifRevisado').value;
-    registro.estado_verif = document.getElementById('verifEstado').value;
-    registro.observaciones = document.getElementById('verifObs').value;
-    registro.resultados = document.getElementById('verifResultados').value;
-  }
-
-  // Datos de calibración
-  if (tipo.includes('C')) {
-    registro.fecha = document.getElementById('calibFecha').value || registro.fecha;
-    registro.responsable = document.getElementById('calibResponsable').value;
-    registro.descripcion = document.getElementById('calibDescripcion').value || 'Calibración de equipo';
-    registro.certificado = certTemp;
-  }
 
   cell.registros.push(registro);
   cell.estado = 'completado';
   guardarEstado();
 
-  // Simular envío de correo
-  simularCorreoRegistro(eq, anio, mes, tipo, registro);
+  // Simular correo
+  console.log('--- CORREO ENVIADO a rcampana@emapa.gob.ec ---');
+  console.log(`Asunto: [EMAPA] ${tipo} registrado - ${eq.nombre}`);
+  console.log(`Equipo: ${eq.nombre} (${eq.codigo}) | Periodo: ${MESES[mes-1].completo} ${anio}`);
+  console.log(`Realizado por: ${registro.responsable} | Fecha: ${registro.fecha}`);
 
   cerrarModal('modalActividad');
   renderMatrix();
-  alert('✅ Actividad registrada correctamente.\nSe ha enviado notificación a rcampana@emapa.gob.ec');
+  alert('✅ Actividad registrada correctamente.\nSe ha notificado a rcampana@emapa.gob.ec');
 }
 
-function simularCorreoRegistro(eq, anio, mes, tipo, reg) {
-  console.log('--- CORREO ENVIADO ---');
-  console.log(`Para: rcampana@emapa.gob.ec`);
-  console.log(`Asunto: [EMAPA] Actividad ${tipo} registrada - ${eq.nombre}`);
-  console.log(`Equipo: ${eq.nombre} (${eq.codigo})`);
-  console.log(`Periodo: ${MESES[mes-1].completo} ${anio}`);
-  console.log(`Realizado por: ${reg.responsable}`);
-  console.log(`Fecha: ${reg.fecha}`);
-  console.log('-----------------------');
+// ---------- HISTORIAL ----------
+function renderHistorial(registros) {
+  const cont = document.getElementById('historialLista');
+  if (!registros || registros.length === 0) {
+    cont.innerHTML = '<p style="color:#6b7280;font-size:0.9rem;">Sin registros aún para este periodo.</p>';
+    return;
+  }
+
+  cont.innerHTML = registros.map(r => {
+    let archivosHtml = '';
+    if (r.archivos && r.archivos.length) {
+      archivosHtml = '<div style="margin-top:0.5rem;">';
+      r.archivos.forEach(a => {
+        if (a.type && a.type.startsWith('image/')) {
+          archivosHtml += `<img src="${a.data}" class="preview-img" style="max-height:90px;margin-right:6px;">`;
+        } else {
+          archivosHtml += `<a href="${a.data}" target="_blank" style="display:inline-block;margin-right:8px;">📄 ${a.name || 'Documento'}</a>`;
+        }
+      });
+      archivosHtml += '</div>';
+    }
+
+    return `
+      <div class="history-item">
+        <div class="meta"><strong>${r.fecha}</strong> — ${r.responsable || ''} 
+          <span style="background:#e0e7ff;color:#3730a3;padding:1px 6px;border-radius:4px;font-size:0.75rem;margin-left:6px;">${r.tipo_actividad || ''}</span>
+        </div>
+        <div><strong>Descripción:</strong> ${r.descripcion || '-'}</div>
+        ${r.materiales ? `<div><strong>Materiales:</strong> ${r.materiales}</div>` : ''}
+        ${r.observaciones ? `<div><strong>Observaciones:</strong> ${r.observaciones}</div>` : ''}
+        ${archivosHtml}
+      </div>
+    `;
+  }).join('');
 }
 
 // ---------- HOJA DE VIDA ----------
 function abrirHojaVida(equipoId) {
   const eq = EQUIPOS.find(e => e.id === equipoId);
+  window._hojaVidaEq = eq;
+
   let html = `
-    <div style="border:2px solid #0f4c81;padding:1.25rem;border-radius:8px;">
-      <h3 style="text-align:center;color:#0f4c81;margin-bottom:1rem;">REGISTRO HOJA DE VIDA Y MANTENIMIENTO DE EQUIPOS</h3>
+    <div id="contenidoHojaVida" style="border:2px solid #0f4c81;padding:1.25rem;border-radius:8px;">
+      <h3 style="text-align:center;color:#0f4c81;margin-bottom:0.3rem;">REGISTRO HOJA DE VIDA Y MANTENIMIENTO DE EQUIPOS</h3>
       <p style="text-align:center;font-size:0.85rem;margin-bottom:1.25rem;">RG-GC-AYM-12-N713.7152-00</p>
       
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;font-size:0.9rem;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;font-size:0.9rem;margin-bottom:1.2rem;">
         <div><strong>NOMBRE DEL EQUIPO:</strong> ${eq.nombre}</div>
         <div><strong>CÓDIGO INTERNO:</strong> ${eq.codigo}</div>
         <div><strong>LOCALIZACIÓN:</strong> ${eq.ubicacion}</div>
@@ -392,21 +350,23 @@ function abrirHojaVida(equipoId) {
         <div><strong>FRECUENCIA MANT.:</strong> ${eq.frecuencia_mant}</div>
       </div>
 
-      <h4 style="margin:1.5rem 0 0.75rem;color:#0f4c81;">HISTORIAL: MANTENIMIENTO, CALIBRACIÓN Y REPARACIÓN</h4>
+      <h4 style="margin:1.2rem 0 0.6rem;color:#0f4c81;border-bottom:1px solid #e5e7eb;padding-bottom:4px;">
+        HISTORIAL: MANTENIMIENTO, VERIFICACIÓN Y CALIBRACIÓN
+      </h4>
       <table style="width:100%;border-collapse:collapse;font-size:0.8rem;">
         <thead>
           <tr style="background:#0f4c81;color:white;">
-            <th style="padding:0.5rem;border:1px solid #ccc;">Fecha</th>
-            <th style="padding:0.5rem;border:1px solid #ccc;">Descripción</th>
-            <th style="padding:0.5rem;border:1px solid #ccc;">Materiales</th>
-            <th style="padding:0.5rem;border:1px solid #ccc;">Observaciones</th>
-            <th style="padding:0.5rem;border:1px solid #ccc;">Responsable</th>
+            <th style="padding:0.45rem;border:1px solid #ccc;">Fecha</th>
+            <th style="padding:0.45rem;border:1px solid #ccc;">Tipo</th>
+            <th style="padding:0.45rem;border:1px solid #ccc;">Descripción</th>
+            <th style="padding:0.45rem;border:1px solid #ccc;">Materiales</th>
+            <th style="padding:0.45rem;border:1px solid #ccc;">Observaciones</th>
+            <th style="padding:0.45rem;border:1px solid #ccc;">Responsable</th>
           </tr>
         </thead>
         <tbody>
   `;
 
-  // Recopilar todos los registros
   let todos = [];
   [2025, 2026].forEach(anio => {
     const meses = estadoActividades[equipoId]?.[anio] || {};
@@ -418,16 +378,17 @@ function abrirHojaVida(equipoId) {
   });
 
   if (todos.length === 0) {
-    html += `<tr><td colspan="5" style="padding:1rem;text-align:center;color:#6b7280;">Sin registros de historial</td></tr>`;
+    html += `<tr><td colspan="6" style="padding:1rem;text-align:center;color:#6b7280;">Sin registros de historial</td></tr>`;
   } else {
     todos.sort((a,b) => (b.fecha || '').localeCompare(a.fecha || ''));
     todos.forEach(r => {
       html += `<tr>
-        <td style="padding:0.4rem;border:1px solid #e5e7eb;">${r.fecha || '-'}</td>
-        <td style="padding:0.4rem;border:1px solid #e5e7eb;">${r.descripcion || '-'}</td>
-        <td style="padding:0.4rem;border:1px solid #e5e7eb;">${r.materiales || '-'}</td>
-        <td style="padding:0.4rem;border:1px solid #e5e7eb;">${r.observaciones || '-'}</td>
-        <td style="padding:0.4rem;border:1px solid #e5e7eb;">${r.responsable || '-'}</td>
+        <td style="padding:0.35rem;border:1px solid #e5e7eb;">${r.fecha || '-'}</td>
+        <td style="padding:0.35rem;border:1px solid #e5e7eb;font-weight:600;">${r.tipo_actividad || '-'}</td>
+        <td style="padding:0.35rem;border:1px solid #e5e7eb;">${r.descripcion || '-'}</td>
+        <td style="padding:0.35rem;border:1px solid #e5e7eb;">${r.materiales || '-'}</td>
+        <td style="padding:0.35rem;border:1px solid #e5e7eb;">${r.observaciones || '-'}</td>
+        <td style="padding:0.35rem;border:1px solid #e5e7eb;">${r.responsable || '-'}</td>
       </tr>`;
     });
   }
@@ -437,6 +398,39 @@ function abrirHojaVida(equipoId) {
   document.getElementById('modalHojaVida').classList.add('active');
 }
 
+// ---------- IMPRIMIR HOJA DE VIDA ----------
+function imprimirHojaVida() {
+  const contenido = document.getElementById('contenidoHojaVida').innerHTML;
+  const eq = window._hojaVidaEq;
+
+  const win = window.open('', '_blank');
+  win.document.write(`
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <title>Hoja de Vida - ${eq.nombre}</title>
+      <style>
+        body { font-family: Arial, sans-serif; padding: 20px; font-size: 12px; }
+        h3 { color: #0f4c81; text-align: center; }
+        table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+        th { background: #0f4c81; color: white; padding: 6px; border: 1px solid #ccc; }
+        td { padding: 5px; border: 1px solid #ccc; }
+        @media print { body { padding: 0; } }
+      </style>
+    </head>
+    <body>
+      ${contenido}
+      <p style="margin-top:30px;font-size:10px;color:#666;">
+        Documento generado el ${new Date().toLocaleString('es')} — Programa de Mantenimiento EMAPA
+      </p>
+    </body>
+    </html>
+  `);
+  win.document.close();
+  setTimeout(() => win.print(), 300);
+}
+
 // ---------- PLANIFICACIÓN / PDF ----------
 function mostrarPlanificacion() {
   if (currentUser.role !== 'admin') return;
@@ -444,14 +438,12 @@ function mostrarPlanificacion() {
 }
 
 function generarPDFPlan() {
-  // Generar un HTML imprimible que el usuario puede guardar como PDF
   const elaborado = document.getElementById('planElaborado').value;
   const revisado = document.getElementById('planRevisado').value;
   const aprobado = document.getElementById('planAprobado').value;
 
   let filas = '';
   EQUIPOS.forEach(eq => {
-    // Duplicar programación 2025 → 2027 y 2026 → 2028
     const prog2027 = eq.programacion[2025] || {};
     const prog2028 = eq.programacion[2026] || {};
     
@@ -460,15 +452,11 @@ function generarPDFPlan() {
       <td style="padding:4px;border:1px solid #999;font-size:10px;">${eq.codigo}</td>
       <td style="padding:4px;border:1px solid #999;">${eq.frecuencia_mant}</td>`;
     
-    // 2027
     for (let m = 1; m <= 12; m++) {
-      const t = prog2027[m] || '';
-      filas += `<td style="padding:3px;border:1px solid #999;font-size:10px;text-align:center;">${t}</td>`;
+      filas += `<td style="padding:3px;border:1px solid #999;font-size:10px;text-align:center;">${prog2027[m] || ''}</td>`;
     }
-    // 2028
     for (let m = 1; m <= 12; m++) {
-      const t = prog2028[m] || '';
-      filas += `<td style="padding:3px;border:1px solid #999;font-size:10px;text-align:center;">${t}</td>`;
+      filas += `<td style="padding:3px;border:1px solid #999;font-size:10px;text-align:center;">${prog2028[m] || ''}</td>`;
     }
     filas += '</tr>';
   });
@@ -492,7 +480,7 @@ function generarPDFPlan() {
     <body>
       <h2>PROGRAMA DE MANTENIMIENTO, CALIBRACIÓN Y/O VERIFICACIÓN DE EQUIPOS</h2>
       <p style="text-align:center;">(EQUIPOS - PATRONES DE REFERENCIA) — AÑO 2027-2028</p>
-      <p style="text-align:center;font-size:10px;">PG-GC-AYM-01-N713.7152-00 | Generado: ${new Date().toLocaleDateString('es')}</p>
+      <p style="text-align:center;font-size:10px;">Generado: ${new Date().toLocaleDateString('es')}</p>
       
       <table>
         <thead>
@@ -511,15 +499,9 @@ function generarPDFPlan() {
       <p style="margin-top:12px;font-size:10px;"><strong>Leyenda:</strong> M = Mantenimiento &nbsp;|&nbsp; V = Verificación &nbsp;|&nbsp; C = Calibración</p>
 
       <div class="firmas">
-        <div class="firma">
-          <div class="linea">Elaborado por<br><strong>${elaborado}</strong></div>
-        </div>
-        <div class="firma">
-          <div class="linea">Revisado por<br><strong>${revisado}</strong></div>
-        </div>
-        <div class="firma">
-          <div class="linea">Aprobado por<br><strong>${aprobado}</strong></div>
-        </div>
+        <div class="firma"><div class="linea">Elaborado por<br><strong>${elaborado}</strong></div></div>
+        <div class="firma"><div class="linea">Revisado por<br><strong>${revisado}</strong></div></div>
+        <div class="firma"><div class="linea">Aprobado por<br><strong>${aprobado}</strong></div></div>
       </div>
     </body>
     </html>
@@ -537,7 +519,6 @@ function cerrarModal(id) {
   document.getElementById(id).classList.remove('active');
 }
 
-// Cerrar modal con Escape
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     document.querySelectorAll('.modal-overlay.active').forEach(m => m.classList.remove('active'));
